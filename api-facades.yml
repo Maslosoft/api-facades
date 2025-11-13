@@ -24,7 +24,8 @@ generate:
               # Skip part of URL starring with this string
               prefix: "api"
   operations:
-    namer: 
+    namer:
+      class: Maslosoft\ApiFacades\Namers\Operations\OperationId
 output:
   # Adjust to requirements
   namespace: Maslosoft\Api
