@@ -2,6 +2,7 @@
 
 namespace Maslosoft\ApiFacades\Config\GenerateConfigs;
 
+use Maslosoft\ApiFacades\Base\GenericModule;
 use Maslosoft\ApiFacades\Config;
 use Maslosoft\ApiFacades\Interfaces\ConfigAware;
 use Maslosoft\ApiFacades\Interfaces\ModuleNamer;
@@ -14,6 +15,8 @@ class ModuleConfig implements ConfigAware
 
 	public ModuleNamer $namer;
 
+	public string $baseClass;
+
 	/**
 	 * @param Config              $config
 	 * @param array<string,mixed> $data
@@ -21,8 +24,11 @@ class ModuleConfig implements ConfigAware
 	public function __construct(Config $config, array $data = [])
 	{
 		$this->config = $config;
+		$this->baseClass = $data['baseClass'] ?? GenericModule::class;
 		$namerCfg = $data['namer'];
-		$this->namer = EmbeDi::fly()->apply($namerCfg);
+		$namer = EmbeDi::fly()->apply($namerCfg);
+		assert($namer instanceof ModuleNamer);
+		$this->namer = $namer;
 
 		foreach ($namerCfg['processors'] as $processorName => $processorCfg)
 		{
