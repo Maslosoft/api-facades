@@ -12,6 +12,7 @@ use Maslosoft\ApiFacades\Traits\ConfigAwareTrait;
 class JaneConfig implements ConfigAware
 {
 	use ConfigAwareTrait;
+
 	/**
 	 * Whether to annotate Jane classes with @internal
 	 *
@@ -20,10 +21,12 @@ class JaneConfig implements ConfigAware
 	public bool $markInternal;
 
 	/**
+	 * @param Config              $config
 	 * @param array<string,mixed> $data
 	 */
 	public function __construct(Config $config, array $data = [])
 	{
+		$this->config = $config;
 		$this->markInternal = (bool)($data['markInternal'] ?? false);
 	}
 }
