@@ -1,9 +1,11 @@
 <?php
 
-use Examples\Expected01\Models\AckResponse;
-use Maslosoft\ApiFacades\Models\Base\BaseVerb;
+namespace Examples\Expected01\Verbs\Admin\Tenant;
 
-class BlockVerb extends BaseVerb
+use Examples\Expected01\Models\AckResponse;
+use Maslosoft\ApiFacades\Models\Base\CustomVerb;
+
+class BlockVerb extends CustomVerb
 {
 	public function post($id): AckResponse
 	{
