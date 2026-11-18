@@ -5,7 +5,8 @@ namespace Maslosoft\ApiFacades\Base;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
-use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
+use GuzzleHttp\Exception\ResponseException as GuzzleResponseException;
+use GuzzleHttp\Exception\ResponseTransferException as GuzzleResponseTransferException;
 use GuzzleHttp\Psr7\MultipartStream;
 use Maslosoft\ApiFacades\Exceptions\BadParamsException;
 use Maslosoft\ApiFacades\Exceptions\Http\ClientException;
@@ -23,12 +24,7 @@ use JsonException;
 
 abstract class GenericClient
 {
-	/**
-	 * TODO: Mark as final on newer PHP versions
-	 * @final
-	 * @var Hydrator
-	 */
-	private /*final*/ Hydrator $_hydrator;
+	private Hydrator $_hydrator;
 
 	private ?ClientInterface $httpClient = null;
 
@@ -36,7 +32,7 @@ abstract class GenericClient
 	 * Example base URL: https://api.example.com
 	 * @var string
 	 */
-	public /*final*/ string $baseUrl;
+	public final string $baseUrl;
 
 	public function getHydrator(): Hydrator
 	{
@@ -116,6 +112,13 @@ abstract class GenericClient
 
 		foreach ($this->normalizeHeaders($headers) as $name => $header)
 		{
+			foreach (array_keys($requestHeaders) as $existingName)
+			{
+				if (strcasecmp($existingName, $name) === 0)
+				{
+					unset($requestHeaders[$existingName]);
+				}
+			}
 			$requestHeaders[$name] = $header;
 		}
 
@@ -180,23 +183,13 @@ abstract class GenericClient
 
 			$response = $this->getHttpClient()->request(strtoupper($method), $url, $options);
 		}
-		catch (GuzzleRequestException $exception)
-		{
-			$response = $exception->getResponse();
-			if ($response !== null)
-			{
-				throw $this->createHttpException($response, $method, $url, $exception);
-			}
-
-			throw new TransportException(
-				$this->formatTransportMessage($method, $url, $exception->getMessage()),
-				strtoupper($method),
-				$url,
-				$exception
-			);
-		}
 		catch (GuzzleException $exception)
 		{
+			if ($exception instanceof GuzzleResponseException && !$exception instanceof GuzzleResponseTransferException)
+			{
+				throw $this->createHttpException($exception->getResponse(), $method, $url, $exception);
+			}
+
 			throw new TransportException(
 				$this->formatTransportMessage($method, $url, $exception->getMessage()),
 				strtoupper($method),
@@ -257,11 +250,6 @@ abstract class GenericClient
 		catch (JsonException $exception)
 		{
 			throw new BadParamsException('Request body could not be encoded as JSON.', 0, $exception);
-		}
-
-		if (!is_string($payload))
-		{
-			throw new BadParamsException('Request body could not be encoded as JSON.');
 		}
 
 		return [$payload, ['Content-Type' => $contentType]];
@@ -504,11 +492,6 @@ abstract class GenericClient
 			throw new BadParamsException('Multipart field could not be encoded as JSON.', 0, $exception);
 		}
 
-		if (!is_string($payload))
-		{
-			throw new BadParamsException('Multipart field could not be encoded as JSON.');
-		}
-
 		return $payload;
 	}
 
@@ -565,7 +548,8 @@ abstract class GenericClient
 	}
 
 	/**
-	 * @param array<string, scalar|BackedEnum|null> $headers
+	 * Validate externally supplied header values before sending them to Guzzle.
+	 * @param array<string, mixed> $headers
 	 * @return array<string, string>
 	 */
 	private function normalizeHeaders(array $headers): array

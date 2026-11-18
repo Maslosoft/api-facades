@@ -54,7 +54,8 @@ class Verb extends BaseVerb
 	{
 		if(!array_key_exists($verb, $this->verbs))
 		{
-			throw new BadVerbException("{$this->client}::{$this->method}() does not support verb '{$verb}'.");
+			$clientClass = $this->client::class;
+			throw new BadVerbException("{$clientClass}::{$this->method}() does not support verb '{$verb}'.");
 		}
 		return ($this->verbs[$verb])(...$arguments);
 	}

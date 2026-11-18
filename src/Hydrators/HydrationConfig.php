@@ -16,7 +16,7 @@ class HydrationConfig
 	}
 
 	/**
-	 * @param array<string,mixed> $data
+	 * @param array<array-key,mixed> $data
 	 */
 	public function shouldCamelizeInput(array $data): bool
 	{
@@ -29,7 +29,7 @@ class HydrationConfig
 	}
 
 	/**
-	 * @param array<string,mixed> $data
+	 * @param array<array-key,mixed> $data
 	 */
 	private function hasSnakeCaseKeys(array $data): bool
 	{

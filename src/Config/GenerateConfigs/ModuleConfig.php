@@ -4,6 +4,9 @@ namespace Maslosoft\ApiFacades\Config\GenerateConfigs;
 
 use Maslosoft\ApiFacades\Base\GenericModule;
 use Maslosoft\ApiFacades\Config;
+use Maslosoft\ApiFacades\Exceptions\ConfigurationException;
+use Maslosoft\ApiFacades\Interfaces\Processor;
+use Maslosoft\ApiFacades\Interfaces\ProcessorAware;
 use Maslosoft\ApiFacades\Interfaces\ConfigAware;
 use Maslosoft\ApiFacades\Interfaces\ModuleNamer;
 use Maslosoft\ApiFacades\Traits\ConfigAwareTrait;
@@ -26,18 +29,27 @@ class ModuleConfig implements ConfigAware
 		$this->config = $config;
 		$this->baseClass = $data['baseClass'] ?? GenericModule::class;
 		$namerCfg = (array)($data['namer'] ?? []);
+		$processorConfigs = $this->normalizeProcessorConfigs((array)($namerCfg['processors'] ?? []));
+		unset($namerCfg['processors']);
 		$namer = EmbeDi::fly()->apply($namerCfg);
-		assert($namer instanceof ModuleNamer);
+		if (!$namer instanceof ModuleNamer)
+		{
+			throw new ConfigurationException('Configured module namer must implement ModuleNamer.');
+		}
 		$this->namer = $namer;
 
-		foreach ($this->normalizeProcessorConfigs((array)($namerCfg['processors'] ?? [])) as $processorName => $processorCfg)
+		if ($processorConfigs !== [] && !$namer instanceof ProcessorAware)
+		{
+			throw new ConfigurationException('A namer with configured processors must implement ProcessorAware.');
+		}
+		foreach ($processorConfigs as $processorName => $processorCfg)
 		{
 			$processor = EmbeDi::fly()->apply($processorCfg);
-			if ($processor === null)
+			if (!$processor instanceof Processor)
 			{
-				continue;
+				throw new ConfigurationException('Configured namer processors must implement Processor.');
 			}
-			$this->namer->processors[$processorName] = $processor;
+			$namer->processors[$processorName] = $processor;
 		}
 	}
 

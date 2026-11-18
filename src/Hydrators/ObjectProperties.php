@@ -9,6 +9,8 @@ use Maslosoft\ApiFacades\Hydrators\Casts\CastArray;
 use Maslosoft\ApiFacades\Hydrators\Casts\Scalar;
 use Maslosoft\ApiFacades\Hydrators\Casts\ScalarArray;
 use Maslosoft\ApiFacades\Interfaces\Hydrator;
+use Override;
+use PropertyHookType;
 use ReflectionNamedType;
 use ReflectionObject;
 use ReflectionProperty;
@@ -16,7 +18,7 @@ use ReflectionUnionType;
 
 class ObjectProperties implements Hydrator
 {
-	private HydrationConfig $config;
+	private readonly HydrationConfig $config;
 
 	public function __construct(?HydrationConfig $config = null)
 	{
@@ -26,6 +28,8 @@ class ObjectProperties implements Hydrator
 	/**
 	 * Populates the properties of the given object with the corresponding values from the provided data array. The
 	 * object's properties must be public and writable and defined explicitly in code, as hydrator uses reflection to enumerate and analyze them.
+	 * Computed get-only properties and properties with restricted write visibility are skipped. Readonly properties can
+	 * be initialized once, but existing values are preserved. Writable property hooks run normally.
 	 *
 	 * The hydrator uses property types to infer the correct data type for each property. Only single typed properties are supported,
 	 * union types are not supported because that would cause ambiguity. The union types are allowed only if used together with explicit
@@ -43,6 +47,7 @@ class ObjectProperties implements Hydrator
 	 * @param array $data An associative array containing the data to apply to the object.
 	 * @return object The hydrated object with updated properties.
 	 */
+	#[Override]
 	public function hydrate(object $object, array $data): object
 	{
 		$reflection = new ReflectionObject($object);
@@ -51,6 +56,21 @@ class ObjectProperties implements Hydrator
 		foreach ($reflection->getProperties(ReflectionProperty::IS_PUBLIC) as $property)
 		{
 			if ($property->isStatic())
+			{
+				continue;
+			}
+			if ($property->isReadOnly())
+			{
+				if ($property->isInitialized($object))
+				{
+					continue;
+				}
+			}
+			elseif ($property->isPrivateSet() || $property->isProtectedSet())
+			{
+				continue;
+			}
+			if ($property->isVirtual() && !$property->hasHook(PropertyHookType::Set))
 			{
 				continue;
 			}

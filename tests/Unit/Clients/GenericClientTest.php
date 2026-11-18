@@ -6,6 +6,10 @@ namespace Tests\Unit\Clients;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\ResponseException;
+use GuzzleHttp\Exception\ResponseTimeoutException;
+use GuzzleHttp\Exception\ResponseTransferException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Request;
@@ -145,6 +149,32 @@ class GenericClientTest extends Unit
 		$this->assertStringContainsString($file, (string)$client->lastRequest['body']);
 	}
 
+	public function testOverridesHeadersCaseInsensitively(): void
+	{
+		$client = new class extends TestingClient
+		{
+			protected function getHeaders(): array
+			{
+				return ['Authorization' => 'Bearer default'];
+			}
+		};
+		$client->baseUrl = 'https://api.example.com';
+
+		$client->getData('/api/users', 'post', [], ['name' => 'Ada'], [
+			'authorization' => 'Bearer override',
+			'accept' => 'application/problem+json',
+			'content-type' => 'application/vnd.example+json',
+			'X-Request-Id' => 42,
+		]);
+
+		$this->assertSame([
+			'authorization' => 'Bearer override',
+			'accept' => 'application/problem+json',
+			'content-type' => 'application/vnd.example+json',
+			'X-Request-Id' => '42',
+		], $client->lastRequest['headers']);
+	}
+
 	public function testUnauthorizedResponseThrowsSpecificException(): void
 	{
 		$client = $this->createHttpClient([
@@ -188,6 +218,83 @@ class GenericClientTest extends Unit
 			$this->assertSame('GET', $exception->getMethod());
 			$this->assertSame('https://api.example.com/api/secure', $exception->getUrl());
 			$this->assertStringContainsString('Connection refused', $exception->getMessage());
+		}
+	}
+
+	public function testResponseExceptionsPreserveHttpDetails(): void
+	{
+		$previous = new ResponseException(
+			'Unauthorized response',
+			new Request('GET', 'https://api.example.com/api/secure'),
+			new Response(401, ['X-Request-Id' => 'request-1'], '{"detail":"Unauthorized"}')
+		);
+		$client = $this->createHttpClient([$previous]);
+		$client->baseUrl = 'https://api.example.com';
+
+		try
+		{
+			$client->getData('/api/secure', 'get');
+			$this->fail('Expected UnauthorizedException to be thrown.');
+		}
+		catch (UnauthorizedException $exception)
+		{
+			$this->assertSame($previous, $exception->getPrevious());
+			$this->assertSame(401, $exception->getStatusCode());
+			$this->assertSame(['X-Request-Id' => ['request-1']], $exception->getResponseHeaders());
+			$this->assertSame('{"detail":"Unauthorized"}', $exception->getResponseBody());
+		}
+	}
+
+	public function testRequestExceptionsWithoutResponseAreWrapped(): void
+	{
+		$previous = new RequestException(
+			'Request failed',
+			new Request('GET', 'https://api.example.com/api/secure')
+		);
+		$client = $this->createHttpClient([$previous]);
+		$client->baseUrl = 'https://api.example.com';
+
+		try
+		{
+			$client->getData('/api/secure', 'get');
+			$this->fail('Expected TransportException to be thrown.');
+		}
+		catch (TransportException $exception)
+		{
+			$this->assertSame($previous, $exception->getPrevious());
+			$this->assertSame('GET', $exception->getMethod());
+			$this->assertSame('https://api.example.com/api/secure', $exception->getUrl());
+		}
+	}
+
+	public function testResponseTransferFailuresAreWrappedAsTransportErrors(): void
+	{
+		$request = new Request('GET', 'https://api.example.com/api/users');
+		$failures = [
+			new ResponseTimeoutException('Response body timed out', $request, new Response(200, [], '{"users":')),
+			new ResponseTransferException('Response body was truncated', $request, new Response(503, [], '{"error":')),
+		];
+
+		foreach ($failures as $previous)
+		{
+			$client = $this->createHttpClient([$previous]);
+			$client->baseUrl = 'https://api.example.com';
+
+			try
+			{
+				$client->getData('/api/users', 'get');
+				$this->fail('Expected TransportException to be thrown.');
+			}
+			catch (TransportException $exception)
+			{
+				$this->assertSame($previous, $exception->getPrevious());
+				$this->assertSame('GET', $exception->getMethod());
+				$this->assertSame('https://api.example.com/api/users', $exception->getUrl());
+				$this->assertSame(
+					'GET https://api.example.com/api/users failed: ' . $previous->getMessage(),
+					$exception->getMessage()
+				);
+			}
 		}
 	}
 

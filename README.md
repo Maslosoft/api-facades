@@ -36,14 +36,34 @@ Which gets response from: htttps://example.com/api/v1/settlements/balance/show
 
 ### Install
 
+PHP **8.5 or newer** is required for both the generator and generated clients.
+
 ```bash
 composer require maslosoft/api-facades --dev
 ```
+
+The runtime dependencies use Guzzle 8, Symfony 8, and Monolog 3. If generated
+clients run in production, install this package without `--dev` so their runtime
+classes remain available after `composer install --no-dev`.
+
+When upgrading an existing installation, update dependencies with
+`composer update --with-all-dependencies` under PHP 8.5 or newer. Applications
+using a custom Guzzle client should review the
+[Guzzle 8 migration guide](https://github.com/guzzle/guzzle/blob/8.5.2/UPGRADING.md).
+
+Custom module or operation namers that accept configured processors must also
+implement `Maslosoft\ApiFacades\Interfaces\ProcessorAware` and expose
+`public array $processors = [];`. The built-in namers already implement this
+contract. Custom namers without processors can keep their existing interfaces.
 
 ## Hydration
 
 The `ObjectProperties` hydrator populates public properties using reflection. It supports `#[Cast]`, `#[CastArray]`,
 `#[Scalar]`, and `#[ScalarArray]` attributes.
+
+Computed get-only properties and properties with restricted setters are skipped.
+Readonly properties are initialized once and existing values are preserved.
+Writable property hooks are invoked when assigning hydrated values.
 
 ### Input field mapping and camelization
 
@@ -76,6 +96,21 @@ $user = $hydrator->hydrate(new User(), [
 ```
 
 ## Unit tests
+
+Install dependencies and run the checks with PHP 8.5 or newer:
+
+```bash
+composer install
+composer check
+```
+
+`composer check` validates Composer metadata and platform requirements, runs
+PHPStan at level 5, and runs the Codeception suite with deprecations treated as
+errors. `composer analyse` and `composer test` run those checks separately.
+
+The Makefile defaults to `php8.5`, so `make check` also works when the system's
+`php` command points to an older version. Override it with `make PHP=php check`
+if your default PHP is already 8.5 or newer.
 
 To create unit test, `make` may be used with self-explanatory command, for example:
 

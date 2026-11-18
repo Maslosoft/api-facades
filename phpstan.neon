@@ -1,0 +1,8 @@
+parameters:
+    level: 5
+    phpVersion: 80500
+    paths:
+        - src
+        - bin/api-facades
+        - tests/Unit/Models/AwareTraitsTest.php
+    tmpDir: vendor/phpstan/cache
