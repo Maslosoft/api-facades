@@ -4,6 +4,9 @@ namespace Maslosoft\ApiFacades\Config\GenerateConfigs;
 
 use Maslosoft\ApiFacades\Base\GenericOperation;
 use Maslosoft\ApiFacades\Config;
+use Maslosoft\ApiFacades\Exceptions\ConfigurationException;
+use Maslosoft\ApiFacades\Interfaces\Processor;
+use Maslosoft\ApiFacades\Interfaces\ProcessorAware;
 use Maslosoft\ApiFacades\Interfaces\ConfigAware;
 use Maslosoft\ApiFacades\Interfaces\OperationNamer;
 use Maslosoft\ApiFacades\Traits\ConfigAwareTrait;
@@ -26,18 +29,27 @@ class OperationConfig implements ConfigAware
 		$this->config = $config;
 		$this->baseClass = $data['baseClass'] ?? GenericOperation::class;
 		$namerCfg = (array)($data['namer'] ?? []);
+		$processorConfigs = $this->normalizeProcessorConfigs((array)($namerCfg['processors'] ?? []));
+		unset($namerCfg['processors']);
 		$namer = EmbeDi::fly()->apply($namerCfg);
-		assert($namer instanceof OperationNamer);
+		if (!$namer instanceof OperationNamer)
+		{
+			throw new ConfigurationException('Configured operation namer must implement OperationNamer.');
+		}
 		$this->namer = $namer;
 
-		foreach ($this->normalizeProcessorConfigs((array)($namerCfg['processors'] ?? [])) as $processorName => $processorCfg)
+		if ($processorConfigs !== [] && !$namer instanceof ProcessorAware)
+		{
+			throw new ConfigurationException('A namer with configured processors must implement ProcessorAware.');
+		}
+		foreach ($processorConfigs as $processorName => $processorCfg)
 		{
 			$processor = EmbeDi::fly()->apply($processorCfg);
-			if ($processor === null)
+			if (!$processor instanceof Processor)
 			{
-				continue;
+				throw new ConfigurationException('Configured namer processors must implement Processor.');
 			}
-			$this->namer->processors[$processorName] = $processor;
+			$namer->processors[$processorName] = $processor;
 		}
 	}
 

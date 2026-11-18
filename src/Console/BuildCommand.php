@@ -6,24 +6,24 @@ namespace Maslosoft\ApiFacades\Console;
 
 use Maslosoft\ApiFacades\Build\Builder;
 use Maslosoft\ApiFacades\Config;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
+#[AsCommand(
+	name: self::Name,
+	description: 'Generate typed PHP API facades from an OpenAPI JSON file and api-facades config.',
+)]
 final class BuildCommand extends Command
 {
 	public const string Name = 'build';
 
-	protected static $defaultName = self::Name;
-
-	protected static $defaultDescription = 'Generate typed PHP API facades from an OpenAPI JSON file and api-facades config.';
-
 	protected function configure(): void
 	{
 		$this
-			->setName(self::Name)
 			->addArgument('openapi', InputArgument::REQUIRED, 'Path or URL to the OpenAPI JSON document.')
 			->addArgument('config', InputArgument::REQUIRED, 'Path to the api-facades YAML or PHP config file.');
 	}
@@ -80,7 +80,7 @@ final class BuildCommand extends Command
 		}
 
 		$cwd = getcwd();
-		if ($cwd === false || $cwd === '')
+		if ($cwd === false)
 		{
 			return $path;
 		}

@@ -4,12 +4,13 @@ namespace Maslosoft\ApiFacades\Namers\Module;
 
 use Maslosoft\ApiFacades\Interfaces\PathAware;
 use Maslosoft\ApiFacades\Interfaces\Processor;
+use Maslosoft\ApiFacades\Interfaces\ProcessorAware;
 use Maslosoft\ApiFacades\Interfaces\ModuleNamer;
 use Maslosoft\ApiFacades\Interfaces\TagsAware;
 use Maslosoft\ApiFacades\Traits\PathAwareTrait;
 use Maslosoft\ApiFacades\Traits\TagsAwareTrait;
 
-class UrlNamer implements ModuleNamer, PathAware, TagsAware
+class UrlNamer implements ModuleNamer, PathAware, TagsAware, ProcessorAware
 {
 	use PathAwareTrait,
 		TagsAwareTrait;

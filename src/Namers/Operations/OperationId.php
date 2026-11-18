@@ -4,15 +4,29 @@ namespace Maslosoft\ApiFacades\Namers\Operations;
 
 use Maslosoft\ApiFacades\Interfaces\OperationIdAware;
 use Maslosoft\ApiFacades\Interfaces\OperationNamer;
+use Maslosoft\ApiFacades\Interfaces\Processor;
+use Maslosoft\ApiFacades\Interfaces\ProcessorAware;
 use Maslosoft\ApiFacades\Traits\OperationIdAwareTrait;
 
-class OperationId implements OperationNamer, OperationIdAware
+class OperationId implements OperationNamer, OperationIdAware, ProcessorAware
 {
 	use OperationIdAwareTrait;
 
+	/** @var array<array-key, Processor> */
+	public array $processors = [];
+
 	public function getName(): string
 	{
-		$operationId = trim($this->operationId);
+		$operationId = $this->operationId;
+		foreach ($this->processors as $processor)
+		{
+			$processed = $processor->process($operationId);
+			if ($processed !== null)
+			{
+				$operationId = (string)$processed;
+			}
+		}
+		$operationId = trim($operationId);
 		if($operationId === '')
 		{
 			return '';

@@ -50,6 +50,7 @@ class OutputConfig implements ConfigAware
 	 */
 	public function __construct(Config $config, array $data = [])
 	{
+		$this->config = $config;
 		$this->namespace = (string)($data['namespace'] ?? '');
 		$this->class = (string)($data['class'] ?? self::DefaultClass);
 		if ($this->class === '')

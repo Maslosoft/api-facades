@@ -230,4 +230,65 @@ class ObjectPropertiesTest extends Unit
 
 		$this->assertSame(['nested' => 'value'], $model->raw);
 	}
+
+	public function testSkipsComputedPropertiesAndRunsWritableHooks(): void
+	{
+		$model = new class
+		{
+			public string $name = '' {
+				set => trim($value);
+			}
+			public string $label { get => strtoupper($this->name); }
+			public string $alias { set => $this->name = trim($value); }
+		};
+
+		(new ObjectProperties())->hydrate($model, ['name' => ' Ada ', 'label' => 'Ignored']);
+		$this->assertSame('Ada', $model->name);
+		$this->assertSame('ADA', $model->label);
+
+		(new ObjectProperties())->hydrate($model, ['alias' => ' Grace ']);
+		$this->assertSame('Grace', $model->name);
+	}
+
+	public function testPreservesInitializedReadonlyProperties(): void
+	{
+		$model = new class
+		{
+			public readonly int $id;
+			public string $name = '';
+
+			public function __construct()
+			{
+				$this->id = 7;
+			}
+		};
+
+		(new ObjectProperties())->hydrate($model, ['id' => 99, 'name' => 'Ada']);
+		$this->assertSame(7, $model->id);
+		$this->assertSame('Ada', $model->name);
+	}
+
+	public function testInitializesUninitializedReadonlyProperties(): void
+	{
+		$model = new class
+		{
+			public readonly int $id;
+		};
+
+		(new ObjectProperties())->hydrate($model, ['id' => '7']);
+		$this->assertSame(7, $model->id);
+	}
+
+	public function testPreservesPropertiesWithRestrictedWriteVisibility(): void
+	{
+		$model = new class
+		{
+			public private(set) string $id = 'private';
+			public protected(set) string $status = 'protected';
+		};
+
+		(new ObjectProperties())->hydrate($model, ['id' => 'changed', 'status' => 'changed']);
+		$this->assertSame('private', $model->id);
+		$this->assertSame('protected', $model->status);
+	}
 }

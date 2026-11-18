@@ -11,6 +11,9 @@ use Maslosoft\ApiFacades\ConfigReaders\YamlReader;
 use Maslosoft\ApiFacades\Exceptions\ConfigurationException;
 use Maslosoft\ApiFacades\Interfaces\ConfigReader;
 
+/**
+ * @phpstan-consistent-constructor
+ */
 class Config
 {
 	/**
@@ -115,7 +118,7 @@ class Config
 	 */
 	public function getModuleNamerConfig(): array
 	{
-		return (array)($this->generate['modules']['namer'] ?? []);
+		return (array)($this->raw['generate']['modules']['namer'] ?? []);
 	}
 
 	/**
@@ -123,7 +126,7 @@ class Config
 	 */
 	public function getOperationNamerConfig(): array
 	{
-		return (array)($this->generate['operations']['namer'] ?? []);
+		return (array)($this->raw['generate']['operations']['namer'] ?? []);
 	}
 
 	/**
