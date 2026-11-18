@@ -95,7 +95,7 @@ final class UploadFile
 		if (is_resource($file))
 		{
 			$stats = fstat($file);
-			return isset($stats['size']) && is_int($stats['size']) ? $stats['size'] : null;
+			return $stats['size'] ?? null;
 		}
 		if ($file instanceof \Stringable)
 		{

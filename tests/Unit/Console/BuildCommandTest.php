@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Console;
 
 use FilesystemIterator;
+use Maslosoft\ApiFacades\Console\ApplicationFactory;
 use Maslosoft\ApiFacades\Console\BuildCommand;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -13,6 +14,16 @@ use Tests\Support\Unit;
 
 class BuildCommandTest extends Unit
 {
+	public function testExposesCommandMetadata(): void
+	{
+		$command = ApplicationFactory::create()->find(BuildCommand::Name);
+		$this->assertSame(BuildCommand::Name, $command->getName());
+		$this->assertSame(
+			'Generate typed PHP API facades from an OpenAPI JSON file and api-facades config.',
+			$command->getDescription()
+		);
+	}
+
 	public function testRunsBuilderFromCliArguments(): void
 	{
 		$fixturePath = dirname(__DIR__) . '/Generate/data';

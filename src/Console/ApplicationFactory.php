@@ -11,7 +11,7 @@ final class ApplicationFactory
 	public static function create(): Application
 	{
 		$application = new Application('api-facades');
-		$application->add(new BuildCommand());
+		$application->addCommand(new BuildCommand());
 		$application->setDefaultCommand(BuildCommand::Name, true);
 
 		return $application;

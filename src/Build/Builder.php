@@ -114,7 +114,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 			$segments = $entry['segments'];
 			$pathKey = implode('/', $segments);
 
-			if ($pathKey !== '' && isset($moduleKeys[$pathKey]))
+			if (isset($moduleKeys[$pathKey]))
 			{
 				$this->ensureModuleChain($moduleSpecs, $rootModules, $segments);
 				$ownVerb = $this->createVerbSpec(
@@ -916,7 +916,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 				return $this->applyInputNullability($type, $nullable);
 			}
 
-			$type = $this->describeInputSchema($model?->schema ?? [], $models, $usedModelNames);
+			$type = $this->describeInputSchema($model->schema ?? [], $models, $usedModelNames);
 			return $this->applyInputNullability($type, $nullable);
 		}
 
@@ -1104,7 +1104,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 			}
 			else
 			{
-				$resolved = $target?->schema ?? [];
+				$resolved = $target->schema ?? [];
 				$typeHint = $this->resolveModelPropertyType($resolved);
 			}
 		}
@@ -1128,7 +1128,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 					}
 					else
 					{
-						$scalarType = $this->resolveModelPropertyType($target?->schema ?? []);
+						$scalarType = $this->resolveModelPropertyType($target->schema ?? []);
 						if (in_array($scalarType, ['string', 'int', 'float', 'bool'], true))
 						{
 							$attributes[] = '#[\Maslosoft\ApiFacades\Hydrators\Casts\ScalarArray(\Maslosoft\ApiFacades\Hydrators\Casts\ScalarArray::' . $scalarType . ')]';
@@ -1569,32 +1569,33 @@ class Builder extends BaseBuilder implements BuilderInterface
 	{
 		$scalar = $return['scalar'] ?? 'mixed';
 		$method = strtoupper($methodName);
+		$message = $this->exportValue("Expected {$scalar} response for {$method} {$path}.");
 
 		return match ($scalar)
 		{
 			'int' => [
 				"\t\tif (!is_int(\$data))",
 				"\t\t{",
-				"\t\t\tthrow new RuntimeException('Expected int response for {$method} {$path}.');",
+				"\t\t\tthrow new RuntimeException({$message});",
 				"\t\t}",
 			],
 			'float' => [
 				"\t\tif (!is_int(\$data) && !is_float(\$data))",
 				"\t\t{",
-				"\t\t\tthrow new RuntimeException('Expected float response for {$method} {$path}.');",
+				"\t\t\tthrow new RuntimeException({$message});",
 				"\t\t}",
 				"\t\t\$data = (float)\$data;",
 			],
 			'bool' => [
 				"\t\tif (!is_bool(\$data))",
 				"\t\t{",
-				"\t\t\tthrow new RuntimeException('Expected bool response for {$method} {$path}.');",
+				"\t\t\tthrow new RuntimeException({$message});",
 				"\t\t}",
 			],
 			'string' => [
 				"\t\tif (!is_string(\$data))",
 				"\t\t{",
-				"\t\t\tthrow new RuntimeException('Expected string response for {$method} {$path}.');",
+				"\t\t\tthrow new RuntimeException({$message});",
 				"\t\t}",
 			],
 			default => [],
@@ -1724,7 +1725,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 	}
 
 	/**
-	 * @param array<int, array<string, mixed>> $variants
+	 * @param array<string, mixed> $methodGroup
 	 * @return array<string, mixed>
 	 */
 	private function describeMethodGroup(array $methodGroup): array
@@ -2156,62 +2157,54 @@ class Builder extends BaseBuilder implements BuilderInterface
 		$parameters = $method['parameters'];
 		$body = $method['body'];
 		$return = $method['return'];
-		$paramsBuild = [];
-		$headersBuild = [];
+		$path = $this->exportValue($method['path']);
+		$methodName = $this->exportValue($method['name']);
+		$lines = [
+			'$params = [];',
+			'$headers = [];',
+		];
 
 		foreach ($parameters as $parameter)
 		{
 			$targetName = $parameter['location'] === 'header' ? 'headers' : 'params';
+			$originalName = $this->exportValue($parameter['originalName']);
 			if ($parameter['required'])
 			{
-				${$targetName . 'Build'}[] = "\${$targetName}['{$parameter['originalName']}'] = \${$parameter['name']};";
+				$lines[] = "\${$targetName}[{$originalName}] = \${$parameter['name']};";
 				continue;
 			}
 
-			${$targetName . 'Build'}[] = "if (\${$parameter['name']} !== null)";
-			${$targetName . 'Build'}[] = '{';
-			${$targetName . 'Build'}[] = "\t\${$targetName}['{$parameter['originalName']}'] = \${$parameter['name']};";
-			${$targetName . 'Build'}[] = '}';
+			$lines[] = "if (\${$parameter['name']} !== null)";
+			$lines[] = '{';
+			$lines[] = "\t\${$targetName}[{$originalName}] = \${$parameter['name']};";
+			$lines[] = '}';
 		}
 
 		if ($body === null)
 		{
-			$requestCall = "\$this->requestData('{$method['path']}', '{$method['name']}', \$params, [], \$headers)";
+			$requestCall = "\$this->requestData({$path}, {$methodName}, \$params, [], \$headers)";
 		}
 		else
 		{
 			$bodyArgument = '$' . $body['name'];
 			$requestOptions = $this->exportValue($body['transport'] ?? []);
-			$requestCall = "\$this->requestData('{$method['path']}', '{$method['name']}', \$params, {$bodyArgument}, \$headers, {$requestOptions})";
-		}
-
-		$lines = [
-			'$params = [];',
-			'$headers = [];',
-		];
-		foreach ($paramsBuild as $paramsLine)
-		{
-			$lines[] = $paramsLine;
-		}
-		foreach ($headersBuild as $headerLine)
-		{
-			$lines[] = $headerLine;
+			$requestCall = "\$this->requestData({$path}, {$methodName}, \$params, {$bodyArgument}, \$headers, {$requestOptions})";
 		}
 
 		switch ($return['mode'])
 		{
 			case 'model':
-				$lines[] = "\$data = \$this->expectArrayResponse({$requestCall}, '{$method['path']}', '{$method['name']}');";
+				$lines[] = "\$data = \$this->expectArrayResponse({$requestCall}, {$path}, {$methodName});";
 				$lines[] = "return \$this->client->getHydrator()->hydrate(new {$return['modelFqcn']}(), \$data);";
 				break;
 
 			case 'modelList':
-				$lines[] = "\$data = \$this->expectArrayResponse({$requestCall}, '{$method['path']}', '{$method['name']}');";
+				$lines[] = "\$data = \$this->expectArrayResponse({$requestCall}, {$path}, {$methodName});";
 				$lines[] = "return Items::hydrate(\$this->client->getHydrator(), {$return['modelFqcn']}::class, \$data);";
 				break;
 
 			case 'rawArray':
-				$lines[] = "return \$this->expectArrayResponse({$requestCall}, '{$method['path']}', '{$method['name']}');";
+				$lines[] = "return \$this->expectArrayResponse({$requestCall}, {$path}, {$methodName});";
 				break;
 
 			case 'scalar':
@@ -2272,6 +2265,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 		{
 			$current[] = $segment;
 			$key = implode('/', $current);
+			$property = $this->normalizeIdentifier($segment, 'module');
 			if (!isset($moduleSpecs[$key]))
 			{
 				$moduleInfo = $this->resolveModuleInfo($current);
@@ -2281,7 +2275,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 					'class' => $moduleInfo['class'],
 					'fqcn' => $moduleInfo['fqcn'],
 					'path' => $moduleInfo['path'],
-					'property' => $this->normalizeIdentifier($segment, 'module'),
+					'property' => $property,
 					'modules' => [],
 					'verbs' => [],
 					'ownVerb' => null,
@@ -2290,11 +2284,11 @@ class Builder extends BaseBuilder implements BuilderInterface
 
 			if ($parentKey === '')
 			{
-				$rootModules[$moduleSpecs[$key]['property']] = $moduleSpecs[$key];
+				$rootModules[$property] = $moduleSpecs[$key];
 			}
 			else
 			{
-				$moduleSpecs[$parentKey]['modules'][$moduleSpecs[$key]['property']] = $moduleSpecs[$key];
+				$moduleSpecs[$parentKey]['modules'][$property] = $moduleSpecs[$key];
 			}
 
 			$parentKey = $key;
@@ -2762,7 +2756,7 @@ class Builder extends BaseBuilder implements BuilderInterface
 			}
 		}
 
-		if ($result === '' || ctype_digit($result[0]))
+		if (ctype_digit($result[0]))
 		{
 			$result = $fallback . ucfirst($result);
 		}
@@ -2802,11 +2796,14 @@ class Builder extends BaseBuilder implements BuilderInterface
 			}
 		}
 
-		if ($result === '' || ctype_digit($result[0]))
+		if (ctype_digit($result[0]))
 		{
 			$result = $fallback . ucfirst($result);
 		}
-		if ($this->isReservedWord($result))
+		if ($this->isReservedWord($result) || in_array(strtolower($result), [
+			'bool', 'false', 'float', 'int', 'iterable', 'mixed', 'never', 'null',
+			'object', 'parent', 'self', 'string', 'true', 'void',
+		], true))
 		{
 			$result .= 'Type';
 		}

@@ -7,7 +7,6 @@ use Maslosoft\ApiFacades\Config;
 use Maslosoft\ApiFacades\Exceptions\ConfigurationException;
 use Maslosoft\ApiFacades\Interfaces\ConfigAware;
 use Maslosoft\ApiFacades\Traits\ConfigAwareTrait;
-use Maslosoft\Cli\Shared\Io;
 
 class ComposerDiscover implements ConfigAware
 {
@@ -105,7 +104,7 @@ class ComposerDiscover implements ConfigAware
 			throw new ConfigurationException('Unable to determine current working directory.');
 		}
 
-		if(!Io::dirExists($path))
+		if (!is_dir($path))
 		{
 			throw new ConfigurationException('Working directory does not exist.');
 		}
